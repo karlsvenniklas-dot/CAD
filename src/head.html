@@ -40,8 +40,10 @@ main{flex:1;min-height:0;display:flex;position:relative}
 #mode{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:3}
 #sheetSel{max-width:210px}
 .pvmode #tools,.pvmode #ctx,.pvmode #pal{display:none!important}
-#mode div .btn:first-child{border-radius:6px 0 0 6px}
-#mode div .btn:last-child{border-radius:0 6px 6px 0;border-left:0}
+#mode .seg .btn:first-child,#wm .btn:first-child{border-radius:6px 0 0 6px}
+#mode .seg .btn:last-child,#wm .btn:last-child{border-radius:0 6px 6px 0;border-left:0}
+#wm{display:flex}#bFit2{display:none}
+#pbody h3.fold{cursor:pointer;padding:9px 0;margin:0;border-top:1px solid var(--line);color:var(--ink)}#pbody h3.fold:first-child{border-top:0}
 #hint{position:absolute;left:8px;bottom:8px;right:8px;z-index:2;pointer-events:none;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:8px}
 #hint span{background:color-mix(in srgb,var(--panel) 88%,transparent);padding:3px 7px;border-radius:4px}
 #pal{position:absolute;left:76px;top:8px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:none;max-height:calc(100% - 16px);overflow:auto;width:min(330px,calc(100% - 90px));box-shadow:0 6px 24px rgba(0,0,0,.18)}
@@ -50,7 +52,8 @@ main{flex:1;min-height:0;display:flex;position:relative}
 .palgrid button{overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;white-space:normal;text-align:center;min-height:70px}
 .palgrid canvas{width:40px;height:40px}
 #side{width:350px;max-width:100%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:5}
-#tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+#tabs{display:flex;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+#tabs button[data-svc]{order:-1}
 #tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:10px 8px;cursor:pointer;color:var(--muted);white-space:nowrap}
 #tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 #pbody{flex:1;overflow:auto;padding:12px;-webkit-user-select:text;user-select:text}
@@ -98,6 +101,8 @@ tr.pick:hover{background:var(--bg)}
   #sheetSel{font-size:16px}
   #hint{bottom:124px}
   .brand span{display:none}
+  header{gap:6px;padding:6px 8px}#pname{display:none}#wm{flex:1}#wm .btn{flex:1;padding:7px 3px;font-size:13.5px}#bFit{display:none}#bFit2{display:block}
+  #tabs button{flex:1 1 30%;padding:9px 4px}
   .hb span{display:none}
   .hb{min-width:42px;padding:7px 8px}
   .row input,.row select,#pname{font-size:16px}
@@ -110,6 +115,7 @@ tr.pick:hover{background:var(--bg)}
 <header>
   <button class="btn brand" id="bHome" title="Objektlista" aria-label="Objektlista"><b>BL</b><span> Objekt</span></button>
   <input id="pname" aria-label="Projektnamn" autocomplete="off">
+  <div id="wm" role="group" aria-label="Arbetsläge"><button class="btn" data-wm="rita" title="Rita och ändra ritningen">Ritläge</button><button class="btn" data-wm="svc" title="Provning, BL 401, kontroll och automatiska ritverktyg">Serviceläge</button></div>
   <button class="btn hb" id="bUndo" title="Ångra senaste ändringen" aria-label="Ångra"><i>↶</i><span> Ångra</span></button>
   <button class="btn hb" id="bRedo" title="Gör om det du ångrade" aria-label="Gör om"><i>↷</i><span> Gör om</span></button>
   <button class="btn hb" id="bFit" title="Visa hela ritningen" aria-label="Visa allt"><i>⤢</i><span> Visa allt</span></button>
@@ -130,7 +136,7 @@ tr.pick:hover{background:var(--bg)}
       <button class="btn" data-tool="measure">Mät</button>
       <button class="btn" id="bCover" title="Visa hur långt detektorerna täcker i varje rum">Täckning</button>
     </div>
-    <div id="mode"><div role="group" aria-label="Ritningstyp" style="display:flex"><button class="btn" data-mode="srv">Serviceritning</button><button class="btn" data-mode="ori">Orientering</button></div><select id="sheetSel" class="btn" aria-label="Välj blad"></select><button class="btn" id="bSvc" title="Visa eller dölj automatiska funktioner och kontroll">Serviceläge</button></div>
+    <div id="mode"><div style="display:flex;gap:6px"><select id="sheetSel" class="btn" aria-label="Välj blad"></select><button class="btn" id="bFit2" title="Visa hela ritningen" aria-label="Visa allt">⤢</button></div><div class="seg" role="group" aria-label="Visa som" style="display:flex"><button class="btn" data-mode="srv">Serviceritning</button><button class="btn" data-mode="ori">Orientering</button></div></div>
     <div id="pal"></div>
     <div id="ctx"></div>
     <div id="hint"><span id="hintL"></span><span id="hintR"></span></div>

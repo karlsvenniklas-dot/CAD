@@ -2,7 +2,7 @@
 
 Ritprogram för brandlarm i webbläsaren: serviceritningar och orienteringsritningar enligt SBF 110:8 (eller 110:7), för dator, iPad och telefon.
 
-**Öppna programmet:** https://karlsvenniklas-dot.github.io/cad/
+**Öppna programmet:** https://karlsvenniklas-dot.github.io/CAD/
 
 ## Vad det gör
 

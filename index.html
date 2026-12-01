@@ -264,7 +264,7 @@ function dbReq(){var bg=parseFloat(P.rep&&P.rep.bg);return Math.max(65,bg>0?bg+1
 function addPlan(situ){var cur=stash();P.plans.push(cur);var id=uid('p');P.pid=id;P.order.push(id);P.sheet='PLAN '+P.order.length;P.scaleN=cur.scaleN;P.calibrated=false;P.underlay=null;P.areas=[];P.devices=[];P.cables=[];P.db=[];P.kind=situ===true?'situ':'';P.roads=[];P.texts=[];P.north=cur.north||0;P.showUL=false;P.secPos={};if(situ===true){P.sheet='SITUATIONSPLAN';P.scaleN=500;P.order.pop();P.order.unshift(id);}img=null;sel=null;sheetView='plan';commit();fit();toast(situ===true?'Situationsplan skapad. Rita byggnaden med Yta, vägar med Väg och sätt ut centralen med Symbol.':'Nytt blad skapat. Lägg in underlaget under Projekt.');}
 function delPlan(pid){if(P.order.length<2){toast('Det måste finnas minst ett planblad.');return;}if(pid===P.pid)activate(P.order.filter(function(q){return q!==pid;})[0]);P.plans=P.plans.filter(function(q){return q.pid!==pid;});P.order=P.order.filter(function(q){return q!==pid;});sel=null;commit();fit();}
 function movePlan(pid,dir){var i=P.order.indexOf(pid),j=i+dir;if(j<0||j>=P.order.length)return;P.order.splice(i,1);P.order.splice(j,0,pid);commit();}
-function showSheet(v,pid){sheetView=v;sel=null;draft=null;if(v==='plan'&&pid){activate(pid);fit();}refresh();}
+function showSheet(v,pid){PZ.k=1;PZ.x=0;PZ.y=0;sheetView=v;sel=null;draft=null;if(v==='plan'&&pid){activate(pid);fit();}refresh();}
 function toast(t){var e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){e.style.display='none';},3200);}
 function ask(title,note,val,cb){$('dlgT').textContent=title;$('dlgN').textContent=note||'';$('dlgI').value=val||'';$('dlg').classList.add('open');setTimeout(function(){$('dlgI').focus();$('dlgI').select();},30);ask.cb=cb;}
 $('dlgf').addEventListener('submit',function(e){e.preventDefault();$('dlg').classList.remove('open');if(ask.cb)ask.cb($('dlgI').value);});
@@ -334,8 +334,10 @@ function scene(c,s,o){ /* c är redan förskjuten så att världens (0,0) ligger
     var t2=addr2Str(d);if(t2){var w2=STW(t2,b.fs*1.2)+b.fs*0.9,x2=(d.x+(d.l2x==null?0.9:d.l2x))*s,y2=(d.y+(d.l2y==null?0.55:d.l2y))*s;c.fillStyle='#fff';c.fillRect(x2-w2/2,y2-b.h/2,w2,b.h);c.strokeRect(x2-w2/2,y2-b.h/2,w2,b.h);ST(c,t2,x2,y2,b.fs*1.2,'center','#000');}});
 }
 var FONTB='"Arial Black","Arial Bold",Arial,system-ui,sans-serif',FONTA='Arial,Helvetica,system-ui,sans-serif',FONT='system-ui,-apple-system,"Segoe UI",Arial,sans-serif',MONO='ui-monospace,Menlo,Consolas,"Courier New",monospace';
+var PZ={k:1,x:0,y:0},pzP=new Map(),pzG=null;
+function pzZoom(p,k){k=Math.max(1,Math.min(6,k));if(k<=1.001){PZ.k=1;PZ.x=0;PZ.y=0;}else{var f=k/PZ.k;PZ.x=p[0]-(p[0]-PZ.x)*f;PZ.y=p[1]-(p[1]-PZ.y)*f;PZ.k=k;}draw();}
 function draw(){if(!P)return;var w=cv.width,h=cv.height,c=ctx;c.setTransform(1,0,0,1,0,0);c.fillStyle=getComputedStyle(document.documentElement).getPropertyValue('--bg');c.fillRect(0,0,w,h);
-  if(sheetView!=='plan'){if(pv){var m0=12*DPR,top=(cv.clientWidth<821?60:56)*DPR,f0=Math.min((w-2*m0)/pv.width,(h-top-m0-(cv.clientWidth<821?90*DPR:0))/pv.height),pw=pv.width*f0,ph=pv.height*f0;c.shadowColor='rgba(0,0,0,.25)';c.shadowBlur=12*DPR;c.fillStyle='#fff';c.fillRect((w-pw)/2,top,pw,ph);c.shadowBlur=0;c.drawImage(pv,(w-pw)/2,top,pw,ph);}$('hintR').textContent='';return;}
+  if(sheetView!=='plan'){if(pv){var m0=12*DPR,top=(cv.clientWidth<821?60:56)*DPR,f0=Math.min((w-2*m0)/pv.width,(h-top-m0-(cv.clientWidth<821?90*DPR:0))/pv.height),pw=pv.width*f0,ph=pv.height*f0;var zx=(w-pw)/2*PZ.k+PZ.x*DPR,zy=top*PZ.k+PZ.y*DPR;c.shadowColor='rgba(0,0,0,.25)';c.shadowBlur=12*DPR;c.fillStyle='#fff';c.fillRect(zx,zy,pw*PZ.k,ph*PZ.k);c.shadowBlur=0;c.imageSmoothingQuality='high';c.drawImage(pv,zx,zy,pw*PZ.k,ph*PZ.k);}$('hintR').textContent=PZ.k>1.01?Math.round(PZ.k*100)+' %':'';return;}
   c.setTransform(DPR,0,0,DPR,view.tx*DPR,view.ty*DPR);var s=view.s,og=cmpOn&&ORIG[P.pid]&&ORIG[P.pid].im?ORIG[P.pid]:null;if(og){c.drawImage(og.im,-og.off[0]*s,-og.off[1]*s,og.w*og.mpp*s,og.h*og.mpp*s);}else{scene(c,s,{screen:1,test:svc,ori:mode==='ori',outline:tool==='area'||(sel&&sel.k==='area')});if(cover)drawCover(c,s);}
   var sc=getComputedStyle(document.documentElement).getPropertyValue('--sel').trim()||'#0b6bcb';
   /* markering */
@@ -647,9 +649,13 @@ function up(e){var p=ptrs.get(e.pointerId)||pos(e);ptrs.delete(e.pointerId);if(!
   if(gg.h&&gg.h.mid!=null){commit();return;}
   tap(p[0],p[1]);}
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',function(e){ptrs.delete(e.pointerId);g=null;});
+cv.addEventListener('pointerdown',function(e){if(sheetView==='plan')return;var p=pos(e);pzP.set(e.pointerId,p);if(pzP.size===2){var a=Array.from(pzP.values());pzG={d:Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1,k:PZ.k};}else pzG={x:p[0],y:p[1],ox:PZ.x,oy:PZ.y};});
+cv.addEventListener('pointermove',function(e){if(sheetView==='plan'||!pzP.has(e.pointerId)||!pzG)return;var p=pos(e);pzP.set(e.pointerId,p);if(pzP.size>=2&&pzG.d){var a=Array.from(pzP.values());pzZoom([(a[0][0]+a[1][0])/2,(a[0][1]+a[1][1])/2],pzG.k*Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])/pzG.d);pzG.k=PZ.k;pzG.d=Math.hypot(a[0][0]-a[1][0],a[0][1]-a[1][1])||1;}else if(pzG.x!=null&&PZ.k>1){PZ.x=pzG.ox+p[0]-pzG.x;PZ.y=pzG.oy+p[1]-pzG.y;draw();}});
+function pzUp(e){pzP.delete(e.pointerId);pzG=null;}cv.addEventListener('pointerup',pzUp);cv.addEventListener('pointercancel',pzUp);
+cv.addEventListener('dblclick',function(e){if(sheetView==='plan')return;var p=pos(e);pzZoom(p,PZ.k>1.01?1:2.5);});
 cv.addEventListener('dblclick',function(){if(draft&&(draft.k==='area'||draft.k==='cable'||draft.k==='road')){draft.pts.pop();finishDraft();}});
 cv.addEventListener('contextmenu',function(e){e.preventDefault();});
-cv.addEventListener('wheel',function(e){e.preventDefault();if(sheetView!=='plan')return;var p=pos(e),f=Math.exp(-e.deltaY*0.0015),s=Math.max(2,Math.min(4000,view.s*f)),ff=s/view.s;view.tx=p[0]-(p[0]-view.tx)*ff;view.ty=p[1]-(p[1]-view.ty)*ff;view.s=s;draw();},{passive:false});
+cv.addEventListener('wheel',function(e){e.preventDefault();if(sheetView!=='plan'){pzZoom(pos(e),PZ.k*Math.exp(-e.deltaY*0.0015));return;}var p=pos(e),f=Math.exp(-e.deltaY*0.0015),s=Math.max(2,Math.min(4000,view.s*f)),ff=s/view.s;view.tx=p[0]-(p[0]-view.tx)*ff;view.ty=p[1]-(p[1]-view.ty)*ff;view.s=s;draw();},{passive:false});
 window.addEventListener('keydown',function(e){if(/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName))return;
   if(e.key==='Escape'){if(draft){draft=null;hover=null;refresh();}else setTool('select');}
   if(e.key==='Enter'&&draft)finishDraft();
@@ -718,7 +724,7 @@ function openPanel(){$('side').classList.add('open');}
 function openPanelWide(){if(window.innerWidth>=821){$('side').classList.remove('hide');resize();}refresh();}
 function refresh(){var NM0=nrMap();SIC=null;document.querySelectorAll('#tools [data-situ]').forEach(function(t){t.classList.toggle('hide',P.kind!=='situ');});document.querySelectorAll('#tabs [data-svc]').forEach(function(t){t.classList.toggle('hide',!svc);});if(!svc&&(tab==='chk'||tab==='svc'||tab==='auto'||tab==='bl'))tab='prop';document.querySelectorAll('#wm .btn').forEach(function(q){q.classList.toggle('on',(q.dataset.wm==='svc')===!!svc);});
   var ss=$('sheetSel'),pls=allPlans();ss.innerHTML='';[['cover','Försättsblad'],['func','Funktionsbeskrivning']].concat(pls.map(function(pl){return ['plan:'+pl.pid,bladName(pl,NM0)];})).forEach(function(o){var op=document.createElement('option');op.value=o[0];op.textContent=o[1];if(o[0]===(sheetView==='plan'?'plan:'+P.pid:sheetView))op.selected=true;ss.appendChild(op);});
-  $('stage').classList.toggle('pvmode',sheetView!=='plan');pv=null;if(sheetView!=='plan'){try{pv=sheet(sheetView,96,mode==='ori');}catch(e){}}
+  $('stage').classList.toggle('pvmode',sheetView!=='plan');pv=null;if(sheetView!=='plan'){try{pv=sheet(sheetView,170,mode==='ori');}catch(e){}}
   document.querySelectorAll('#mode .btn').forEach(function(bm){bm.classList.toggle('on',bm.dataset.mode===mode);});draw();$('bUndo').disabled=!undo.length;$('bRedo').disabled=!redo.length;
   document.querySelectorAll('#tabs button').forEach(function(b){b.setAttribute('aria-selected',b.dataset.tab===tab);});
   var c=$('ctx');c.innerHTML='';function cb(t,fn,pri){var b=document.createElement('button');b.className='btn'+(pri?' pri':'');b.textContent=t;b.onclick=fn;c.appendChild(b);}
@@ -740,7 +746,7 @@ function refresh(){var NM0=nrMap();SIC=null;document.querySelectorAll('#tools [d
   if(ORIG[P.pid]&&tool==='select'&&!draft)cb(cmpOn?'Visa nya ritningen':'Visa originalet',function(){cmpOn=!cmpOn;refresh();},cmpOn?1:0);
   if(tool==='multi'&&msel.length){cb('Kopiera',mCopy,1);cb('Rada vågrätt',function(){mAlign('y');});cb('Rada lodrätt',function(){mAlign('x');});cb('Jämna avstånd',mSpread);cb('Ta bort',mDel);cb('Avmarkera',function(){msel=[];refresh();});}
   var H={multi:msel.length?msel.length+' markerade. Dra en av dem för att flytta alla. Tryck på en symbol för att lägga till eller ta bort den.':'Tryck på symboler för att markera dem, eller dra en ruta runt dem. Två fingrar flyttar ritningen.',chain:'Tryck på enheterna i den ordning kabeln ska gå: först, nästa, nästa. Tryck på den sista igen för att backa. Välj ett annat verktyg när du är klar.',select:'Tryck för att välja, dra för att flytta. Dra i tom yta för att panorera.',place:'Tryck i ritningen för att placera: '+TYPES[placeType].n+'.',area:'Tryck ut hörnen på rummet. Tryck på första punkten eller Klar för att stänga.',cable:'Tryck ut kabelvägen. Punkterna fäster på symboler. Avsluta med Klar.',measure:'Tryck på två punkter för att mäta.',erase:'Tryck på två motsatta hörn av det som ska suddas i underlaget.',cloud:'Tryck på två motsatta hörn runt det som har ändrats. Molnet ritas i rött med revideringens bokstav.',crop:'Tryck på två motsatta hörn runt den del av ritningen som ska vara kvar.',text:'Tryck där texten ska stå.',road:'Tryck ut vägens mittlinje och avsluta med Klar.',rect4:'Tryck på ritningens fyra hörn, i valfri ordning. Bilden rätas upp och beskärs till dem.',db:'Tryck där du mätte och skriv in dB(A)-värdet. Tryck på en befintlig mätpunkt för att ändra den.',calib:'Tryck på två punkter med känt avstånd, till exempel en skalstock eller en dörr.'};
-  if(sheetView!=='plan'){c.innerHTML='';$('hintL').textContent='Förhandsvisning av bladet. Redigera innehållet under Panel › Blad.';renderTab();return;}
+  if(sheetView!=='plan'){c.innerHTML='';$('hintL').textContent='Zooma med två fingrar eller mushjulet, dra för att flytta. Dubbeltryck zoomar in och ut. Redigera innehållet under Panel › Blad.';renderTab();return;}
   if(!svc)testing=false;
   $('hintL').textContent=(svc&&testing?'Provning: tryck på en enhet för att markera den som provad. Tryck igen för fel, en tredje gång för att ta bort. ':'')+(cover?'Täckning: blått nås av en detektor i rummet (10 m rök, 5 m värme), rött nås inte. ':'')+(mode==='ori'?'Orienteringsritning: adresser, kabel och valda symboler är dolda. ':'')+(H[tool]||'');
   renderTab();}
@@ -1621,11 +1627,11 @@ document.querySelectorAll('#mode .btn').forEach(function(bm){bm.addEventListener
 $('sheetSel').addEventListener('change',function(){var v=this.value;if(v.indexOf('plan:')===0)showSheet('plan',v.slice(5));else{showSheet(v);tab='blad';openPanelWide();}});
 function setWm(v){if(!!svc===v)return;svc=v;try{localStorage.setItem('blcad.svc',svc?'1':'0');}catch(e){}if(svc){tab='svc';openPanel();if(window.innerWidth>=821)$('side').classList.remove('hide');resize();toast('Serviceläge: provning, BL 401, kontroll och automatiska ritverktyg finns i panelen.');}else toast('Ritläge.');refresh();}
 document.querySelectorAll('#wm .btn').forEach(function(q){q.addEventListener('click',function(){setWm(q.dataset.wm==='svc');});});
-$('bFit2').addEventListener('click',function(){if(sheetView==='plan')fit();});
+$('bFit2').addEventListener('click',function(){if(sheetView==='plan')fit();else pzZoom([0,0],1);});
 var FOLD={'Underlag':1,'Exportera':1};
 function fold(b){var kids=[].slice.call(b.children),open=true;kids.forEach(function(e){if(e.tagName==='H3'){var k=e.textContent;open=!!FOLD[k];e.className='fold';e.textContent=(open?'▾ ':'▸ ')+k;e.setAttribute('role','button');e.setAttribute('aria-expanded',open?'true':'false');e.addEventListener('click',function(){FOLD[k]=!FOLD[k];var st=b.scrollTop;refresh();b.scrollTop=st;});}else if(!open)e.classList.add('hide');});}
 var refresh0=refresh;refresh=function(){refresh0();if(tab==='proj')fold($('pbody'));};
-$('bUndo').addEventListener('click',doUndo);$('bRedo').addEventListener('click',doRedo);$('bFit').addEventListener('click',function(){if(sheetView==='plan')fit();});
+$('bUndo').addEventListener('click',doUndo);$('bRedo').addEventListener('click',doRedo);$('bFit').addEventListener('click',function(){if(sheetView==='plan')fit();else pzZoom([0,0],1);});
 $('pname').addEventListener('change',function(){P.name=this.value||'Projekt';commit();});
 window.addEventListener('resize',resize);if(window.ResizeObserver)new ResizeObserver(resize).observe($('stage'));
 var saved=null;try{saved=JSON.parse(localStorage.getItem('blcad.v1'));}catch(e){}

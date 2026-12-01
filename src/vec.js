@@ -120,7 +120,7 @@ function vecPolys(M,minPx){var w=M.w,h=M.h,m=M.m,lab=new Int32Array(w*h),n=0,out
     out.push({pts:pts,n:cnt});}
   return out;}
 function vecUnderlay(items,W,H,pmm){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.lineCap='round';x.lineJoin='round';
-  items.forEach(function(it){if(it.lab||it.sym||it.lead||it.sec)return;var mx=Math.max(it.b[2]-it.b[0],it.b[3]-it.b[1])/pmm;
+  items.forEach(function(it){if(it.lab||it.sym||it.lead||it.sec||it.cab)return;var mx=Math.max(it.b[2]-it.b[0],it.b[3]-it.b[1])/pmm;
     if(it.f&&VC.neu(it.f)&&!(VC.wht(it.f)&&mx<70)){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});x.closePath();});x.fillStyle=VC.hex(it.f);x.fill();}
     if(mx<20&&((it.s&&VC.red(it.s))||(it.f&&VC.red(it.f)))){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});});if(it.f&&VC.red(it.f)){x.fillStyle='#ff0000';x.fill();}if(it.s){x.strokeStyle='#ff0000';x.lineWidth=Math.max(0.9,it.lw||1);x.stroke();}}
     if(it.s&&VC.neu(it.s)&&it.s[0]<235){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});});x.strokeStyle=VC.hex(it.s);x.lineWidth=Math.max(0.9,it.lw||1);x.stroke();}});
@@ -154,13 +154,20 @@ function vecPlan(items,W,H,pmm,mpp,legend,crop,texts,CM){var neutral=items.filte
     var t=String(q.t||'').replace(/\s+/g,'');if(t){var m=t.match(/^(\d{1,2})[.,:\/-](\d{1,3})$/);if(m&&TYPES[q.k].a){d.loop=Math.max(1,+m[1]);d.addr=+m[2];}else d.note='Avläst märkning: '+q.t;}
     if(q.t2&&d.addr>=200&&TYPES[q.k].a===1){var m2=String(q.t2).replace(/\s+/g,'').match(/^(\d{1,2})[.,:\/-](\d{1,3})$/);if(m2&&+m2[2]<200){var sw=q.t;q.t=q.t2;q.t2=sw;d.loop=Math.max(1,+m2[1]);d.addr=+m2[2];sw=q.lx;q.lx=q.l2x;q.l2x=sw;sw=q.ly;q.ly=q.l2y;q.l2y=sw;}}
     if(q.t2){var m3=String(q.t2).replace(/\s+/g,'').match(/^(\d{1,2})[.,:\/-](\d{1,3})$/);if(m3&&d.addr!=null&&TYPES[q.k].ld&&TYPES[q.k].g==='rök'){d.loop2=Math.max(1,+m3[1]);d.addr2=+m3[2];if(q.l2x!=null){d.l2x=q.l2x*mpp-d.x;d.l2y=q.l2y*mpp-d.y;}}else d.note=(d.note?d.note+'. ':'')+'Även märkt '+q.t2;}
+    if(!q.ex&&(q.vr||q.s<0.7))d.q=1;
     if(q.lx!=null){d.lx=q.lx*mpp-d.x;d.ly=q.ly*mpp-d.y;}devs.push(d);});
+  /* kabelvägar: blå streck är slinga, lila larmdonsslinga. Streckade linjer fogas ihop */
+  var cables=[];[[function(c){return c[2]>215&&c[0]<60&&c[1]<60;},''],[function(c){return c[0]>180&&c[2]>180&&c[1]<80;},'ld']].forEach(function(cc){var segs=[];items.forEach(function(it){if(!it.s||it.f||it.sym||it.lab||!cc[0](it.s))return;it.p.forEach(function(q){if(q.length<2)return;var L=0;for(var k=1;k<q.length;k++)L+=Math.hypot(q[k][0]-q[k-1][0],q[k][1]-q[k-1][1]);if(L>0.3*pmm)segs.push(q.map(function(p){return [p[0],p[1]];}));});it.cab=1;});
+    var cur=null,gap=4*pmm;segs.forEach(function(q){if(cur){var e=cur[cur.length-1];if(Math.hypot(q[0][0]-e[0],q[0][1]-e[1])<gap){cur=cur.concat(q);cables[cables.length-1].px=cur;cables[cables.length-1].n++;return;}}cur=q;cables.push({px:cur,kind:cc[1],n:1});});});
+  var mkP=[];C0.forEach(function(q){q.mks.forEach(function(m){mkP.push([m.x,m.y,m.r+2*pmm]);});});for(var chg=true;chg;){chg=false;cables.forEach(function(c){if(c.dead)return;var e=[c.px[0],c.px[c.px.length-1]];if(e.some(function(p){return mkP.some(function(m){return Math.hypot(p[0]-m[0],p[1]-m[1])<m[2];});})){c.dead=1;chg=true;e.forEach(function(p){mkP.push([p[0],p[1],5*pmm]);});}});}
+  cables=cables.filter(function(c){return !c.dead;});
+  cables=cables.map(function(c){var L=0;for(var k=1;k<c.px.length;k++)L+=Math.hypot(c.px[k][0]-c.px[k-1][0],c.px[k][1]-c.px[k-1][1]);if(L<12*pmm)return null;var e0=c.px[0],e1=c.px[c.px.length-1],atM=false;C0.forEach(function(q){q.mks.forEach(function(m){if(Math.hypot(e0[0]-m.x,e0[1]-m.y)<m.r+2*pmm||Math.hypot(e1[0]-m.x,e1[1]-m.y)<m.r+2*pmm)atM=true;});});if(atM)return null;var pts=simplify(c.px.map(function(p){return [p[0]*mpp,p[1]*mpp];}),0.15);var o={id:uid('c'),loop:1,pts:pts};if(c.kind)o.kind=c.kind;return (c.n>=4||pts.length>=3)?o:null;}).filter(function(c){return c&&c.pts.length>1;});
   var cv=vecUnderlay(items,W,H,pmm),off=[0,0];
   if(crop&&areas.length){var b=[1e9,1e9,-1e9,-1e9];areas.forEach(function(a){a.pts.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});});
     var mg=8*pmm*mpp,px=Math.max(0,Math.floor((b[0]-mg)/mpp)),py=Math.max(0,Math.floor((b[1]-mg)/mpp)),qx=Math.min(W,Math.ceil((b[2]+mg)/mpp)),qy=Math.min(H,Math.ceil((b[3]+mg)/mpp)),c2=document.createElement('canvas');c2.width=qx-px;c2.height=qy-py;c2.getContext('2d').drawImage(cv,px,py,qx-px,qy-py,0,0,qx-px,qy-py);cv=c2;off=[px*mpp,py*mpp];var x1=(qx-px)*mpp,y1=(qy-py)*mpp;
-    areas.forEach(function(a){a.pts.forEach(function(p){p[0]-=off[0];p[1]-=off[1];});});devs.forEach(function(d){d.x-=off[0];d.y-=off[1];});devs=devs.filter(function(d){return d.x>=0&&d.y>=0&&d.x<=x1&&d.y<=y1;});
+    areas.forEach(function(a){a.pts.forEach(function(p){p[0]-=off[0];p[1]-=off[1];});});cables.forEach(function(a){a.pts.forEach(function(p){p[0]-=off[0];p[1]-=off[1];});});devs.forEach(function(d){d.x-=off[0];d.y-=off[1];});devs=devs.filter(function(d){return d.x>=0&&d.y>=0&&d.x<=x1&&d.y<=y1;});
     Object.keys(secPos).forEach(function(n){secPos[n][0]-=off[0];secPos[n][1]-=off[1];if(secPos[n][0]<0||secPos[n][1]<0||secPos[n][0]>x1||secPos[n][1]>y1)delete secPos[n];});}
-  return {cv:cv,areas:areas,devs:devs,boxes:R.boxes.length,secPos:secPos,off:off,symK:Math.round(symK*100)/100};}
+  return {cv:cv,areas:areas,devs:devs,boxes:R.boxes.length,secPos:secPos,off:off,cables:cables,symK:Math.round(symK*100)/100};}
 
 /* rader av streckad text inom ett område: [{y,cap,cols:[{x,t}]}] */
 function vecLines(items,x0,y0,x1,y1,maxL){maxL=maxL||1e9;var segs=[];items.forEach(function(it){if(!it.s||it.f||!VC.neu(it.s)||it.s[0]>110)return;if(it.b[0]<x0||it.b[2]>x1||it.b[1]<y0||it.b[3]>y1)return;it.p.forEach(function(q){for(var k=1;k<q.length;k++)if(Math.hypot(q[k][0]-q[k-1][0],q[k][1]-q[k-1][1])<=maxL)segs.push([q[k-1][0],q[k-1][1],q[k][0],q[k][1]]);});});

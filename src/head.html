@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Brandlarm CAD</title>
+<style>
+/* Layout: ritytan fyller skärmen, verktygsrad vid kanten, panel till höger (dator/iPad) eller som blad nedifrån (telefon). */
+:root{
+  --bg:#e8ebee; --panel:#ffffff; --ink:#18232b; --muted:#5d6b75; --line:#cdd5db;
+  --accent:#d81e1e; --accent-ink:#ffffff; --sel:#0b6bcb; --ok:#1d8a4a; --warn:#b26a00; --err:#c21f1f;
+  --body:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#11171c;--panel:#1a232b;--ink:#e7edf1;--muted:#96a5af;--line:#2e3b45;--accent:#ff4d4d;--accent-ink:#1a0606;--sel:#58a9f5;--ok:#4cc27f;--warn:#e0a03a;--err:#ff6b6b;color-scheme:dark}
+}
+:root[data-theme="dark"]{--bg:#11171c;--panel:#1a232b;--ink:#e7edf1;--muted:#96a5af;--line:#2e3b45;--accent:#ff4d4d;--accent-ink:#1a0606;--sel:#58a9f5;--ok:#4cc27f;--warn:#e0a03a;--err:#ff6b6b;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.35 var(--body);display:flex;flex-direction:column;overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+header{display:flex;align-items:center;gap:8px;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);min-height:46px}
+.brand{font-weight:700;letter-spacing:.02em;white-space:nowrap}
+.brand b{color:var(--accent)}
+#pname{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:1px solid transparent;border-radius:4px;padding:6px;text-overflow:ellipsis}
+#pname:focus{border-color:var(--line);outline:none;background:var(--bg)}
+button,select,input{font:inherit;color:var(--ink)}
+.btn{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:36px;min-width:36px;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--muted)}
+.btn:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sel);outline-offset:1px}
+.btn[aria-pressed="true"],.btn.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+.btn:disabled{opacity:.35;cursor:default}
+.hb i{font-style:normal;font-size:18px;line-height:1}
+main{flex:1;min-height:0;display:flex;position:relative}
+#stage{flex:1;min-width:0;position:relative;overflow:hidden;background:var(--bg)}
+#cv{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
+#tools{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:6px;z-index:3}
+#ctx{position:absolute;left:50%;transform:translateX(-50%);top:8px;display:flex;gap:6px;z-index:3;max-width:calc(100% - 420px);flex-wrap:wrap;justify-content:center}
+#mode{position:absolute;right:8px;top:8px;display:flex;flex-direction:column;align-items:flex-end;gap:6px;z-index:3}
+#sheetSel{max-width:210px}
+.pvmode #tools,.pvmode #ctx,.pvmode #pal{display:none!important}
+#mode div .btn:first-child{border-radius:6px 0 0 6px}
+#mode div .btn:last-child{border-radius:0 6px 6px 0;border-left:0}
+#hint{position:absolute;left:8px;bottom:8px;right:8px;z-index:2;pointer-events:none;color:var(--muted);font-size:12px;display:flex;justify-content:space-between;gap:8px}
+#hint span{background:color-mix(in srgb,var(--panel) 88%,transparent);padding:3px 7px;border-radius:4px}
+#pal{position:absolute;left:76px;top:8px;z-index:4;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px;display:none;max-height:calc(100% - 16px);overflow:auto;width:min(330px,calc(100% - 90px));box-shadow:0 6px 24px rgba(0,0,0,.18)}
+#pal.open{display:block}
+.palgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px}
+.palgrid button{overflow-wrap:anywhere;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;font-size:11px;white-space:normal;text-align:center;min-height:70px}
+.palgrid canvas{width:40px;height:40px}
+#side{width:350px;max-width:100%;background:var(--panel);border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;z-index:5}
+#tabs{display:flex;border-bottom:1px solid var(--line);overflow-x:auto}
+#tabs button{flex:1;background:none;border:0;border-bottom:3px solid transparent;padding:10px 8px;cursor:pointer;color:var(--muted);white-space:nowrap}
+#tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+#pbody{flex:1;overflow:auto;padding:12px;-webkit-user-select:text;user-select:text}
+#pbody h3{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#pbody h3:first-child{margin-top:0}
+.row{display:flex;align-items:center;gap:8px;margin:6px 0}
+.row label{flex:0 0 96px;color:var(--muted);font-size:13px}
+.row input,.row select{flex:1;min-width:0;border:1px solid var(--line);border-radius:5px;padding:7px;background:var(--bg)}
+.row input[type=color]{padding:2px;height:36px;flex:0 0 56px}
+.row input[type=range]{padding:0;border:0;background:none}
+.row input[type=checkbox]{flex:0 0 auto;width:20px;height:20px}
+.stack{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.note{color:var(--muted);font-size:12.5px;margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:12.5px;font-variant-numeric:tabular-nums}
+th,td{border-bottom:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:500}
+tr.pick{cursor:pointer}
+tr.pick:hover{background:var(--bg)}
+.sw{display:inline-block;width:14px;height:14px;border:1px solid #0006;vertical-align:-2px;margin-right:4px}
+.chk{display:flex;gap:8px;padding:8px;border:1px solid var(--line);border-left-width:4px;border-radius:5px;margin:6px 0;cursor:pointer}
+.chk.fel{border-left-color:var(--err)} .chk.varning{border-left-color:var(--warn)} .chk.ok{border-left-color:var(--ok)} .chk.info{border-left-color:var(--muted)}
+.chk b{flex:0 0 58px;font-size:11px;text-transform:uppercase;letter-spacing:.05em}
+.chk.fel b{color:var(--err)} .chk.varning b{color:var(--warn)} .chk.ok b{color:var(--ok)} .chk.info b{color:var(--muted)}
+.chk small{display:block;color:var(--muted)}
+.sum{display:flex;gap:6px;margin-bottom:8px}
+.sum span{flex:1;text-align:center;border:1px solid var(--line);border-radius:5px;padding:6px 2px;font-size:12px}
+.sum span strong{display:block;font-size:18px}
+#dlg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:20;padding:16px}
+#dlg.open{display:flex}
+#dlg form{background:var(--panel);border-radius:10px;padding:16px;width:min(360px,100%);display:flex;flex-direction:column;gap:10px}
+#dlg input{border:1px solid var(--line);border-radius:5px;padding:9px;background:var(--bg);font-size:16px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:center;justify-content:center;z-index:25;padding:16px}
+.ov.open{display:flex}
+.ovb{background:var(--panel);border-radius:10px;padding:16px;width:min(420px,100%);display:flex;flex-direction:column;gap:10px}
+.ovb h3{margin:10px 0 2px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+#toast{position:fixed;left:50%;bottom:70px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:9px 14px;border-radius:6px;z-index:30;display:none;max-width:90%;text-align:center}
+.hide{display:none!important}
+@media (max-width:820px){
+  #side{position:absolute;left:0;right:0;bottom:0;width:auto;height:58%;border-left:0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.18);transform:translateY(100%);transition:transform .18s}
+  #side.open{transform:none}
+  #tools{flex-direction:row;flex-wrap:wrap;top:auto;bottom:30px;left:8px;right:8px;gap:5px}
+  #tools .btn{flex:1 1 17%;padding-left:2px;padding-right:2px;font-size:13.5px;white-space:nowrap;min-width:0}
+  #pal{left:8px;top:auto;bottom:128px;width:calc(100% - 16px);max-height:55%}
+  #ctx{max-width:calc(100% - 16px);top:140px}
+  #sheetSel{font-size:16px}
+  #hint{bottom:124px}
+  .brand span{display:none}
+  .hb span{display:none}
+  .hb{min-width:42px;padding:7px 8px}
+  .row input,.row select,#pname{font-size:16px}
+}
+@media (prefers-reduced-motion:reduce){#side{transition:none}}
+.matrix td,.matrix th{text-align:center;vertical-align:top;padding:4px 3px}.matrix td:first-child,.matrix th:first-child{text-align:left}.matrix input[type=checkbox]{width:22px;height:22px}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn brand" id="bHome" title="Objektlista" aria-label="Objektlista"><b>BL</b><span> Objekt</span></button>
+  <input id="pname" aria-label="Projektnamn" autocomplete="off">
+  <button class="btn hb" id="bUndo" title="Ångra senaste ändringen" aria-label="Ångra"><i>↶</i><span> Ångra</span></button>
+  <button class="btn hb" id="bRedo" title="Gör om det du ångrade" aria-label="Gör om"><i>↷</i><span> Gör om</span></button>
+  <button class="btn hb" id="bFit" title="Visa hela ritningen" aria-label="Visa allt"><i>⤢</i><span> Visa allt</span></button>
+  <button class="btn pri" id="bPanel">Panel</button>
+</header>
+<main>
+  <div id="stage">
+    <canvas id="cv" aria-label="Rityta"></canvas>
+    <div id="tools" role="toolbar" aria-label="Verktyg">
+      <button class="btn" data-tool="select">Välj</button>
+      <button class="btn" data-tool="multi">Flera</button>
+      <button class="btn" data-tool="place">Symbol</button>
+      <button class="btn" data-tool="area">Yta</button>
+      <button class="btn" data-tool="cable">Kabel</button>
+      <button class="btn" data-tool="chain">Kabelväg</button>
+      <button class="btn" data-tool="text">Text</button>
+      <button class="btn hide" data-tool="road" data-situ="1">Väg</button>
+      <button class="btn" data-tool="measure">Mät</button>
+      <button class="btn" id="bCover" title="Visa hur långt detektorerna täcker i varje rum">Täckning</button>
+    </div>
+    <div id="mode"><div role="group" aria-label="Ritningstyp" style="display:flex"><button class="btn" data-mode="srv">Serviceritning</button><button class="btn" data-mode="ori">Orientering</button></div><select id="sheetSel" class="btn" aria-label="Välj blad"></select><button class="btn" id="bSvc" title="Visa eller dölj automatiska funktioner och kontroll">Serviceläge</button></div>
+    <div id="pal"></div>
+    <div id="ctx"></div>
+    <div id="hint"><span id="hintL"></span><span id="hintR"></span></div>
+  </div>
+  <aside id="side">
+    <div id="tabs" role="tablist">
+      <button data-tab="blad">Blad</button><button data-tab="prop">Egenskaper</button><button data-tab="sek">Sektioner</button><button data-tab="enh">Enheter</button><button data-tab="svc" data-svc="1">Service</button><button data-tab="bl" data-svc="1">BL 401</button><button data-tab="auto" data-svc="1">Ritverktyg</button><button data-tab="chk" data-svc="1">Kontroll</button><button data-tab="proj">Projekt</button>
+    </div>
+    <div id="pbody"></div>
+  </aside>
+</main>
+<div id="dlg"><form id="dlgf"><strong id="dlgT"></strong><div class="note" id="dlgN"></div><input id="dlgI" inputmode="decimal" autocomplete="off"><div class="stack"><button class="btn pri" type="submit">OK</button><button class="btn" type="button" id="dlgC">Avbryt</button></div></form></div>
+<div id="toast" role="status"></div>
+<div id="sig" class="ov"><div class="ovb"><strong>Kundens signatur</strong><canvas id="sigC" width="640" height="260" style="width:100%;border:1px solid var(--line);border-radius:6px;background:#fff;touch-action:none"></canvas><div class="stack"><button class="btn pri" id="sigOk" type="button">Klar</button><button class="btn" id="sigClr" type="button">Rensa</button><button class="btn" id="sigNo" type="button">Avbryt</button></div></div></div>
+<div id="home" class="ov"><div class="ovb" style="width:min(520px,100%);max-height:90%;overflow:auto"><strong style="font-size:18px">Brandlarm CAD – välj objekt</strong><div id="homeB"></div></div></div>
+<datalist id="cieList"><option value="Schneider Esmi FX"></option><option value="Schneider Esmi FX101"></option><option value="Consilium Terra One"></option><option value="Notifier ID3000"></option><option value="Notifier NFS2-8"></option></datalist>
+<input type="file" id="fImg" accept="image/*,application/pdf" class="hide">
+<input type="file" id="fSet" accept="application/pdf" class="hide">
+<input type="file" id="fIntyg" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hide">
+<input type="file" id="fLogo" accept="image/*" class="hide">
+<input type="file" id="fPhoto" accept="image/*" class="hide">
+<input type="file" id="fProj" accept=".json,application/json" class="hide">

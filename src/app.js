@@ -63,7 +63,7 @@ function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){retur
 
 /* ---------- projekt, ångra, lagring ---------- */
 function blank(){return {v:1,name:'Nytt projekt',client:'',sheet:'PLAN 1',by:'',scaleN:100,calibrated:false,underlay:null,sections:{},areas:[],devices:[],cables:[],pid:'p1',plans:[],order:['p1']};}
-var PLAN_KEYS=['sheet','scaleN','calibrated','underlay','areas','devices','cables','db','kind','roads','texts','north','showUL','secPos','dims','clouds','symK'],IMG={},UL={},sheetView='plan',pv=null;
+var PLAN_KEYS=['sheet','scaleN','calibrated','underlay','areas','devices','cables','db','kind','roads','texts','north','showUL','secPos','dims','clouds','symK','freeBox'],IMG={},UL={},sheetView='plan',pv=null;
 function stash(){var o={pid:P.pid};PLAN_KEYS.forEach(function(k){o[k]=P[k];});return o;}
 function activate(pid){if(pid===P.pid)return;for(var i=0;i<P.plans.length;i++)if(P.plans[i].pid===pid){var nw=P.plans[i];P.plans[i]=stash();P.pid=nw.pid;PLAN_KEYS.forEach(function(k){P[k]=nw[k];});img=IMG[P.pid]||null;return;}}
 function allPlans(){var m={};m[P.pid]=stash();P.plans.forEach(function(q){m[q.pid]=q;});return P.order.map(function(id){return m[id];}).filter(Boolean);}
@@ -696,6 +696,7 @@ function renderTab(){var b=$('pbody');b.innerHTML='';var o;
     if(aiBusy)b.appendChild(h('div',{class:'stack'},[h('span',{class:'note',text:'Tolkar '+(aiBusy.b?'blad '+aiBusy.b+', ':'')+'ruta '+aiBusy.i+' av '+aiBusy.n+' …'}),btn('Stoppa',function(){if(aiCtl)aiCtl.abort();})]));
     else step('2b','Tolka gamla ritningen med AI',function(){if(window.innerWidth<821)$('side').classList.remove('open');aiRead();});
     if(!aiBusy&&allPlans().filter(function(q){return q.underlay;}).length>1)step('2b','Tolka alla blad med AI',function(){if(window.innerWidth<821)$('side').classList.remove('open');aiRead(true);});
+    step('2a','Skanna underlaget efter röda symboler (utan AI)',away(scanRed));
     step('2c','Byt ut gamla symboler och adresser mot nya',away(function(){swapOld(true);}));
     var NA=P.devices.filter(function(d){return d.ai;}).length;if(NA){b.appendChild(h('p',{class:'note',text:NA+' förslag från AI-tolkningen på bladet, markerade med orange streckad ring. Flytta, byt typ eller ta bort dem som är fel innan du godkänner.'}));
       b.appendChild(h('div',{class:'stack'},[btn('Godkänn alla förslag',function(){P.devices.forEach(function(d){delete d.ai;});commit();},'pri'),btn('Ta bort alla förslag',function(){P.devices=P.devices.filter(function(d){return !d.ai;});commit();})]));}
@@ -781,7 +782,7 @@ function renderTab(){var b=$('pbody');b.innerHTML='';var o;
     b.appendChild(row('Kabel',inp('checkbox',!P.hideCable,function(v){P.hideCable=!v;commit();})));
     b.appendChild(h('p',{class:'note',text:'Släckta lager döljs både på skärmen och i PDF. Lagren gäller alla blad.'}));
     if(P.underlay){b.appendChild(h('h3',{text:'Rensa underlaget'}));
-      b.appendChild(h('div',{class:'stack'},[btn('Ta bort text',function(){cleanUnderlay(1.0);}),btn('Ta bort text och lös inredning',function(){cleanUnderlay(4.5);}),btn('Byt ut gamla symboler',function(){swapOld(false);}),btn('Byt ut gamla symboler och adresser',function(){swapOld(true);}),btn('Sudda område',function(){if(window.innerWidth<821)$('side').classList.remove('open');setTool('erase');}),btn('Vrid underlaget',ulTurn),btn('Beskär underlaget',function(){if(window.innerWidth<821)$('side').classList.remove('open');setTool('crop');}),btn('Återställ underlaget',ulRestore)]));
+      b.appendChild(h('div',{class:'stack'},[btn('Ta bort text',function(){cleanUnderlay(1.0);}),btn('Ta bort text och lös inredning',function(){cleanUnderlay(4.5);}),btn('Skanna efter symboler',scanRed),btn('Byt ut gamla symboler',function(){swapOld(false);}),btn('Byt ut gamla symboler och adresser',function(){swapOld(true);}),btn('Sudda område',function(){if(window.innerWidth<821)$('side').classList.remove('open');setTool('erase');}),btn('Vrid underlaget',ulTurn),btn('Beskär underlaget',function(){if(window.innerWidth<821)$('side').classList.remove('open');setTool('crop');}),btn('Återställ underlaget',ulRestore)]));
       b.appendChild(h('p',{class:'note',text:'Ta bort text plockar bort bokstäver, siffror och små symboler som inte sitter ihop med väggarna. Det andra valet tar även möbler och annat som står fritt. Kalibrera skalan först, eftersom storleken avgör vad som tas bort. Text som rör vid en vägglinje blir kvar; den tar du med Sudda område. Byt ut gamla symboler tar bort den gamla symbolen under varje ny symbol du har placerat, så att de nya kan flyttas utan att de gamla syns. Valet med adresser tar också bort liten text inom 1 m från symbolen. Återställning går bara innan du laddar om sidan.'}));}
     b.appendChild(h('p',{class:'note',text:'På telefon och iPad kan du fotografera ritningen direkt. Fota rakt framifrån och kalibrera sedan mot ett känt mått. Av en PDF används första sidan.'}));
     b.appendChild(h('h3',{text:'Ritning'}));
@@ -922,7 +923,7 @@ function setPick(doc,th,name,rot){rot=rot||0;var hb=$('homeB');hb.innerHTML='';$
     function mk(){if(nb>0)addPlan(false);nb++;P.sheet='SIDA '+L[k];P.scaleN=Ns;P.calibrated=true;}
     function one(){if(k>=L.length){fin();return;}
       return pdfPage(doc,L[k],L.length>8?2200:2800,rot).then(function(r){var mpp=(r.wpt/72*0.0254*Ns)/r.c.width,pmm=r.c.width/(r.wpt/72*25.4),W=r.c.width,H=r.c.height;
-        if(!useV){mk();raster(r);k++;return one();}
+        if(!useV){mk();raster(r);return vecTexts(r.pg,r.v).then(function(tx){var ms=vecScale(tx);if(ms>0){P.underlay.mpp=ms;P.scaleN=Math.max(1,Math.round(ms*pmm*1000));}k++;return one();});}
         return Promise.all([vecRead(r.pg,r.v),vecTexts(r.pg,r.v)]).then(function(rr){var items=rr[0],tx=rr[1],V=null,ms=vecScale(tx),nm='',fn=null;
           try{nm=vecSheetName(tx,W,H);}catch(e){}
           if(!TI){try{var t0=vecTitle(items,W,H);if(t0.client){TI=t0;P.client=t0.client;P.name=(t0.client+(t0.ort?', '+t0.ort:'')).slice(0,60);if(t0.ort)P.ort=t0.ort;if(t0.anl)P.anl=t0.anl;if(t0.by)P.by=t0.by;if(t0.date)P.date=t0.date;if(t0.rev)P.rev=t0.rev;}}catch(e){}}
@@ -934,7 +935,7 @@ function setPick(doc,th,name,rot){rot=rot||0;var hb=$('homeB');hb.innerHTML='';$
           if(!V||!V.areas.length){raster(r);if(ms>0)P.underlay.mpp=ms;if(/SITUATION/i.test(nm)){P.kind='situ';P.showUL=true;}k++;return one();}
           var src=V.cv.toDataURL('image/jpeg',0.8);P.underlay={src:src,w:V.cv.width,h:V.cv.height,mpp:mpp};loadImg(P.pid,src,null);origSet(P.pid,r.c,mpp,V.off);
           V.areas.forEach(function(a){var sm=secMeta(a.sec);sm.color=a._c;if(a._n)sm.name=a._n;delete a._c;delete a._n;});P.areas=V.areas;P.devices=V.devs;P.secPos=V.secPos||{};P.symK=V.symK||1;
-          P.devices.forEach(function(d){if(d.addr!=null)ST.ad++;else if(hasAddr(d.type)){d.loop=1;d.q=1;ST.na=(ST.na||0)+1;}});P.cables=V.cables||[];ST.cb=(ST.cb||0)+P.cables.length;ST.a+=V.areas.length;ST.d+=V.devs.length;ST.v++;k++;return one();});});}
+          P.devices.forEach(function(d){if(d.addr!=null)ST.ad++;else if(hasAddr(d.type)){d.loop=1;d.q=1;ST.na=(ST.na||0)+1;}});P.cables=V.cables||[];P.freeBox=V.freeBox||[];ST.cb=(ST.cb||0)+P.cables.length;ST.a+=V.areas.length;ST.d+=V.devs.length;ST.v++;k++;return one();});});}
     function start(){return one();}
     start().catch(function(){toast('Ett blad kunde inte läggas in.');$('home').classList.remove('open');});},'pri'),btn('Avbryt',function(){homeOpen();})]));}
 var pdfP=null;function loadPdfJs(){if(pdfP)return pdfP;function ld(u){return new Promise(function(ok,no){var s=document.createElement('script');s.src=u;s.onload=ok;s.onerror=no;document.head.appendChild(s);});}

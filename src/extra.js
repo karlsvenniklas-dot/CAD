@@ -72,8 +72,47 @@ var restore1=restore;restore=function(s){try{regCustom(JSON.parse(s));}catch(e){
 var closeRound1=closeRound;closeRound=function(){var typ=blSet().typ,had=(P.hist||[]).length;closeRound1();if((P.hist||[]).length>had){var d=now().slice(0,10),n=P.next||(P.next={});n.m=addMon(d,1);if(typ!=='1')n.k=addMon(d,3);if(typ==='3')n.a=addMon(d,12);if(P.prov)toast('Omgången är sparad. Provläget är fortfarande på, återställ hos larmcentralen.');commit();}};
 var homeOpen1=homeOpen;homeOpen=function(){homeOpen1();var hb=$('homeB'),a=bakAge();hb.appendChild(h('h3',{text:'Säkerhetskopia'}));hb.appendChild(h('p',{class:'note',text:'Objekten sparas bara i den här webbläsaren. '+(a<0?'Ingen säkerhetskopia är gjord härifrån.':a===0?'Senaste säkerhetskopia gjordes i dag.':'Senaste säkerhetskopia gjordes för '+a+' dagar sedan.')}));
   hb.appendChild(h('div',{class:'stack'},[btn('Spara alla objekt i en fil',backupAll,a<0||a>14?'pri':''),btn('Läs in säkerhetskopia',function(){$('fBak').click();})]));};
-var refresh2=refresh;refresh=function(){regCustom();refresh2();provShow();var b=$('pbody');
+window.__scan=scanRed;window.__drawSym=drawSym;var refresh2=refresh;refresh=function(){regCustom();refresh2();provShow();var b=$('pbody');
   if(sheetView==='plan'){var n=revList().length;if(n){var bb=btn('Granska inläsningen ('+n+')',revNext,'pri');$('ctx').appendChild(bb);}}
   if(tab==='prop'&&sel&&sel.k==='dev'){var d=get(sel);if(d&&d.q){var box=h('div',{class:'chk varning',style:'display:block;cursor:default'},[h('div',{text:d.addr==null&&hasAddr(d.type)?'Ingen adress kunde läsas för den här symbolen. Fyll i den och kontrollera typen mot originalet.':'Osäker inläsning. Kontrollera typ och adress mot originalet.'}),h('div',{class:'stack'},[btn('Stämmer, nästa',function(){delete d.q;commit();revNext();},'pri'),ORIG[P.pid]?btn(cmpOn?'Visa nya ritningen':'Visa originalet',function(){cmpOn=!cmpOn;refresh();}):null])]);b.insertBefore(box,b.firstChild);}}
   if(tab==='blad'&&sheetView==='plan'&&P.kind!=='situ')b.appendChild(h('div',{class:'stack'},[btn('Kopiera det här bladet',copyPlan)]));
   if(tab==='svc'){var pb=h('div',{class:'stack'},[btn(P.prov?'Provläge på – tryck när larmet är åter i drift':'Larmcentralen meddelad – starta provläge',function(){if(P.prov)delete P.prov;else P.prov={t:now()};commit();},P.prov?'on':'')]);b.insertBefore(pb,b.firstChild);nextUI(b);}};
+/* ---------- skanning: hittar röda symboler i underlagets bild, utan AI ---------- */
+function scanRed(){var u=P.underlay;if(!u||!img){toast('Lägg in en ritning först.');return;}toast('Skannar underlaget …');setTimeout(function(){try{scanRun();}catch(e){toast('Skanningen gick inte att köra på den här ritningen.');}},40);}
+function scanRun(){var u=P.underlay,c=ulCanvas(),x=c.getContext('2d',{willReadFrequently:true}),W=u.w,H=u.h,D=x.getImageData(0,0,W,H),d=D.data,m=new Uint8Array(W*H),i,j;
+  for(i=0;i<W*H;i++){var r=d[i*4],g=d[i*4+1],bl=d[i*4+2];if(r>150&&g<185&&bl<185&&r-g>45&&r-bl>45&&Math.abs(g-bl)<50)m[i]=1;}
+  var lab=new Int32Array(W*H),st=new Int32Array(W*H),B=[],n=0;
+  for(var p0=0;p0<W*H;p0++){if(!m[p0]||lab[p0])continue;n++;var sp=0,b=[W,H,0,0],cnt=0;st[sp++]=p0;lab[p0]=n;while(sp){var p=st[--sp],px=p%W,py=(p-px)/W;cnt++;if(px<b[0])b[0]=px;if(py<b[1])b[1]=py;if(px>b[2])b[2]=px;if(py>b[3])b[3]=py;
+      for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var qx=px+dx,qy=py+dy;if(qx<0||qy<0||qx>=W||qy>=H)continue;var q=qy*W+qx;if(m[q]&&!lab[q]){lab[q]=n;st[sp++]=q;}}}
+    if(cnt>=6)B.push({b:b,n:cnt});}
+  /* slå ihop bitar som ligger dikt an */
+  var U=symM()*(P.symK||1)/u.mpp,gap=Math.max(2,U*0.5),par=B.map(function(_,k){return k;});function fnd(k){while(par[k]!==k){par[k]=par[par[k]];k=par[k];}return k;}
+  var ord=B.map(function(_,k){return k;}).sort(function(a,b){return B[a].b[0]-B[b].b[0];});
+  for(i=0;i<ord.length;i++){var A=B[ord[i]].b;for(j=i+1;j<ord.length;j++){var C=B[ord[j]].b;if(C[0]>A[2]+gap)break;if(C[1]<=A[3]+gap&&C[3]>=A[1]-gap)par[fnd(ord[i])]=fnd(ord[j]);}}
+  var G={};B.forEach(function(q,k){var r=fnd(k),g=G[r]||(G[r]={b:[W,H,0,0],n:0});g.b[0]=Math.min(g.b[0],q.b[0]);g.b[1]=Math.min(g.b[1],q.b[1]);g.b[2]=Math.max(g.b[2],q.b[2]);g.b[3]=Math.max(g.b[3],q.b[3]);g.n+=q.n;});
+  var OKT={rd:1,srd:1,sld:1,vd:1,kvd:1,knapp:1,larmdon:1,kombi:1,pil:1},T=vecTpl().filter(function(t){return OKT[t.k];}),N=24;
+  function dil(a){var o=new Uint8Array(N*N);for(var y=0;y<N;y++)for(var xx=0;xx<N;xx++)if(a[y*N+xx])for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var X=xx+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N)o[Y*N+X]=1;}return o;}
+  T.forEach(function(t){if(!t.md){t.md=dil(t.m);t.c=0;for(var z=0;z<N*N;z++)t.c+=t.m[z];}});
+  function soft(a,t){var ad=dil(a),ca=0,ia=0,ib=0;for(var z=0;z<N*N;z++){if(a[z]){ca++;if(t.md[z])ia++;}if(t.m[z]&&ad[z])ib++;}return ca&&t.c?Math.sqrt(ia/ca*ib/t.c):0;}
+  function bits(b){var w=b[2]-b[0]+1,hh=b[3]-b[1]+1,k=(N-4)/Math.max(w,hh),ox=(N-w*k)/2,oy=(N-hh*k)/2,o=new Uint8Array(N*N),th=Math.max(1,Math.round(0.8/k/ (Math.max(w,hh)/20)));for(var y=b[1];y<=b[3];y++)for(var xx=b[0];xx<=b[2];xx++)if(m[y*W+xx]){var cx=Math.round((xx-b[0])*k+ox),cy=Math.round((y-b[1])*k+oy);if(cx>=0&&cy>=0&&cx<N&&cy<N)o[cy*N+cx]=1;}return o;}
+  function tight(b){var t=[W,H,0,0],c0=0;for(var y=b[1];y<=b[3];y++)for(var xx=b[0];xx<=b[2];xx++)if(m[y*W+xx]){c0++;if(xx<t[0])t[0]=xx;if(y<t[1])t[1]=y;if(xx>t[2])t[2]=xx;if(y>t[3])t[3]=y;}return c0>8?t:null;}
+  function cls(b,E0){var w=b[2]-b[0]+1,hh=b[3]-b[1]+1;if(w<8||hh<8)return null;var mk=bits(b),best=0,bt=null;T.forEach(function(t){var ar=(w/hh)/(t.w/t.h);if(ar<0.72||ar>1.38)return;if(E0){var z=Math.max(w,hh)/Math.max(t.w,t.h)/E0;if(t.k==='pil'?(z<0.7||z>3):(z<0.78||z>1.3))return;}var s=soft(mk,t);if(s>best){best=s;bt=t;}});return bt?{k:bt.k,r:bt.r,s:best,b:b,sz:Math.max(w,hh)/Math.max(bt.w,bt.h)}:null;}
+  var GL=Object.keys(G).map(function(k){return G[k];}).filter(function(g){var ar=(g.b[2]-g.b[0]+1)*(g.b[3]-g.b[1]+1);return !(g.n>ar*0.55&&ar>900);});
+  var known=P.devices.length>2&&P.symK,E=known?U:0;
+  if(!E){var szs=[];GL.forEach(function(g){var q=cls(g.b);if(q&&q.s>=0.86&&q.k!=='pil')szs.push(q.sz);});szs.sort(function(a,b){return a-b;});if(szs.length>=3)E=szs[Math.floor(szs.length/2)];}
+  if(!E){toast('Hittade inga röda symboler som liknar mallens. Skanningen fungerar på ritningar där symbolerna är röda och ritade som i mallen.');return;}
+  var hits=[],rest=[];GL.forEach(function(g){var q=cls(g.b,E);if(q&&q.s>=0.8)hits.push(q);else rest.push(g);});
+  /* symboler som sitter ihop med en hänvisningslinje eller en granne: leta med fönster i symbolstorlek */
+  rest.forEach(function(g){var w=g.b[2]-g.b[0],hh=g.b[3]-g.b[1];if(Math.max(w,hh)<E*14||Math.max(w,hh)>E*120)return;var Wn=Math.round(E*17),stp=Math.max(3,Math.round(Wn/5)),found=[];
+    for(var y=g.b[1]-Wn/2;y<=g.b[3];y+=stp)for(var xx=g.b[0]-Wn/2;xx<=g.b[2];xx+=stp){var wb=[Math.max(0,Math.round(xx)),Math.max(0,Math.round(y)),Math.min(W-1,Math.round(xx+Wn)),Math.min(H-1,Math.round(y+Wn))],t=tight(wb);if(!t)continue;var q=cls(t,E);if(q&&q.k!=='pil'&&q.s>=0.84)found.push(q);}
+    found.sort(function(a,b){return b.s-a.s;}).forEach(function(q){var cx=(q.b[0]+q.b[2])/2,cy=(q.b[1]+q.b[3])/2;if(!hits.some(function(o){return Math.hypot((o.b[0]+o.b[2])/2-cx,(o.b[1]+o.b[3])/2-cy)<E*8;}))hits.push(q);});});
+  var add=0,FB=P.freeBox||[],setK=!known;if(setK)P.symK=Math.max(0.3,Math.min(2,Math.round(E*u.mpp/symM()*(P.symK||1)*100)/100))||1;
+  var mmPx=P.scaleN/(u.mpp*1000);
+  hits.forEach(function(q){var cx=(q.b[0]+q.b[2])/2*u.mpp,cy=(q.b[1]+q.b[3])/2*u.mpp,near=E*7*u.mpp;if(P.devices.some(function(o){return Math.hypot(o.x-cx,o.y-cy)<near;}))return;
+    var dv={id:uid('d'),type:q.k,x:cx,y:cy,note:'',q:1};if(q.r)dv.rot=q.r;if(q.k==='pil'&&dv.rot==null)dv.rot=0;
+    var bi=-1,bd=6/mmPx*u.mpp*mmPx;FB.forEach(function(f,fi){var dd=Math.hypot(f.x-cx,f.y-cy);if(dd<bd+near){if(bi<0||dd<Math.hypot(FB[bi].x-cx,FB[bi].y-cy))bi=fi;}});
+    if(bi>=0&&hasAddr(q.k)){var mt=String(FB[bi].t).replace(/\s+/g,'').match(/^(\d{1,2})[.,:\/-](\d{1,3})$/);if(mt){dv.loop=Math.max(1,+mt[1]);dv.addr=+mt[2];dv.lx=FB[bi].x-cx;dv.ly=FB[bi].y-cy;FB.splice(bi,1);}}
+    if(dv.addr==null&&hasAddr(q.k))dv.loop=1;P.devices.push(dv);add++;
+    for(var y=q.b[1]-1;y<=q.b[3]+1;y++)for(var xx=q.b[0]-1;xx<=q.b[2]+1;xx++){if(xx<0||y<0||xx>=W||y>=H)continue;var o=(y*W+xx)*4;if(d[o]>140&&d[o]-d[o+1]>40){d[o]=255;d[o+1]=255;d[o+2]=255;}}});
+  if(!add){toast('Skanningen hittade inga fler symboler på det här bladet.');return;}
+  x.putImageData(D,0,0);commit();ulApply(c,add+' möjliga symboler hittade med skanning och inlagda. Typen är en gissning, så alla är markerade för granskning: tryck Granska inläsningen.'+(setK?' Bladet är en ren bild, där är träffsäkerheten låg. Tryck Ångra om det blev fel.':''));}

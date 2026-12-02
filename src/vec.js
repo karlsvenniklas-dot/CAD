@@ -65,7 +65,7 @@ function vecAnalyze(items,W,H,pmm){ /* pmm = bildpunkter per mm papper */
   boxes=boxes.filter(function(bx){return bx.segs.length>=2;});boxes.forEach(function(bx){bx.t=readSegs(bx.segs,false).replace(/\t/g,' ').trim();bx.it.forEach(function(it){it.lab=1;});});
   var eb=0.6*pmm;items.forEach(function(it){if(!it.s||it.lab)return;for(var k=0;k<boxes.length;k++){var q=boxes[k].b;if(Math.abs(it.b[0]-q[0])<eb&&Math.abs(it.b[1]-q[1])<eb&&Math.abs(it.b[2]-q[2])<eb&&Math.abs(it.b[3]-q[3])<eb){it.lab=1;break;}}});
   /* symboler: blocken ligger som sammanhängande följder i PDF:en (vit bakgrund + röda streck) */
-  var exact=vecExact(items,pmm),T=vecTpl(),syms=[],rej=[],e2=0.3*pmm,runs=[],cur=null;
+  var exact=vecExact(items,pmm),T=vecTpl().concat(LT),syms=[],rej=[],e2=0.3*pmm,runs=[],cur=null;
   boxes.forEach(function(bx){items.forEach(function(it){if(it.f&&VC.wht(it.f)&&Math.abs(it.b[0]-bx.b[0])<3&&Math.abs(it.b[1]-bx.b[1])<3&&Math.abs(it.b[2]-bx.b[2])<3&&Math.abs(it.b[3]-bx.b[3])<3)it.box=1;});});
   function isRed(it){return (it.s&&VC.red(it.s))||(it.f&&VC.red(it.f));}
   function isLine(it){return it.s&&!it.f&&it.p.every(function(q){return q.length<=3;})&&it.p.length<=2;}
@@ -218,3 +218,18 @@ function vecExact(items,pmm){var X=[],Y=[],IT=[],ST=[],i,j;items.forEach(functio
       var cx=ax-zr*t.V[0][0]+zi*t.V[0][1],cy=ay-zi*t.V[0][0]-zr*t.V[0][1],deg=Math.atan2(zi,zr)*180/Math.PI,rot=((-deg)%360+360)%360;[0,90,180,270,360].forEach(function(a){if(Math.abs(rot-a)<2.5)rot=a%360;});
       for(j=IT[s0];j<=IT[s0+n-1];j++)items[j].sym=1;out.push({k:t.k,r:Math.round(rot),s:1,x:cx,y:cy,sz:sc/pmm,L:[],ex:1,hw:sc*SYM[t.k].w/2,hh:sc*SYM[t.k].h/2});used=s0+n;break;}}
   return out;}
+
+/* lär symbolerna ur ritningens egen symbolförklaring på försättsbladet */
+var LT=[],LTN=[];
+var LKEY=[[/SOCKELSIR.N.*LARMDON|SOCKELSIR.N.*BLIXT/,'sld'],[/SOCKELSIR/,'srd'],[/KAPSLAD/,'kvd'],[/V.RMEDETEKTOR/,'vd'],[/R.KDETEKTOR|R.KDET/,'rd'],[/BRANDKNAPP|LARMKNAPP/,'knapp'],[/LARMS.NDARE/,'ls'],[/KOMBI/,'kombi'],[/BLIXT/,'blixt'],[/ANGREPP/,'pil'],[/LARMDON|SIR.N|KLOCKA/,'larmdon'],[/CENTRAL/,'central'],[/ADRESSMODUL|ADRESSENHET|I\/O/,'io'],[/SLUTMOTST/,'slut'],[/KOPPLINGSDOSA/,'dosa'],[/NYCKEL/,'nyckel'],[/ST.NGNINGSKNAPP/,'stang'],[/MAGNET/,'magnet']];
+function vecLearn(items,W,H,pmm){var out=[],names=[],red=items.filter(function(it){var mx=Math.max(it.b[2]-it.b[0],it.b[3]-it.b[1])/pmm;return ((it.s&&VC.red(it.s))||(it.f&&VC.red(it.f)))&&mx<=17&&it.b[2]<0.5*W;});
+  var par=red.map(function(_,k){return k;});function fnd(k){while(par[k]!==k){par[k]=par[par[k]];k=par[k];}return k;}var e=0.8*pmm,i,j;
+  for(i=0;i<red.length;i++)for(j=i+1;j<red.length;j++){var A=red[i].b,B=red[j].b;if(B[0]<=A[2]+e&&B[2]>=A[0]-e&&B[1]<=A[3]+e&&B[3]>=A[1]-e)par[fnd(i)]=fnd(j);}
+  var G={};red.forEach(function(it,k){var r=fnd(k);(G[r]=G[r]||[]).push(it);});
+  Object.keys(G).forEach(function(r){var L=G[r],b=[1e9,1e9,-1e9,-1e9];L.forEach(function(it){b[0]=Math.min(b[0],it.b[0]);b[1]=Math.min(b[1],it.b[1]);b[2]=Math.max(b[2],it.b[2]);b[3]=Math.max(b[3],it.b[3]);});var w=(b[2]-b[0])/pmm,hh=(b[3]-b[1])/pmm;if(Math.max(w,hh)<2.4||Math.max(w,hh)>17||L.length<2)return;
+    var ln=vecLines(items,b[2]+1.5*pmm,b[1]-2*pmm,b[2]+80*pmm,b[3]+2*pmm,6*pmm),cy=(b[1]+b[3])/2,best=null;ln.forEach(function(l){if(!best||Math.abs(l.y-cy)<Math.abs(best.y-cy))best=l;});if(!best)return;
+    var txt=best.cols.map(function(c){return c.t;}).join(' ').replace(/\?/g,'').toUpperCase(),k=null;for(i=0;i<LKEY.length;i++)if(LKEY[i][0].test(txt)){k=LKEY[i][1];break;}names.push(txt+(k?'':' (okänd)'));if(!k||!SYM[k])return;
+    items.forEach(function(it){if(it.s&&!it.f&&VC.neu(it.s)&&it.s[0]<110&&it.b[0]>=b[0]-1&&it.b[1]>=b[1]-1&&it.b[2]<=b[2]+1&&it.b[3]<=b[3]+1)L.push(it);});
+    var S=[];L.forEach(function(it){it.p.forEach(function(q){S.push({p:q,f:!!it.f});});});var ar=(w/hh)/(SYM[k].w/SYM[k].h),same=ar>0.8&&ar<1.25;
+    out.push({k:k,r:0,m:vecBits(S,24),w:same?SYM[k].w:w/0.3528,h:same?SYM[k].h:hh/0.3528,learn:1});});
+  LT=out;LTN=names;return out.length;}

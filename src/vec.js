@@ -136,11 +136,13 @@ function vecPolys(M,minPx){var w=M.w,h=M.h,m=M.m,lab=new Int32Array(w*h),n=0,out
       x+=DX[d];y+=DY[d];}while(!(x===x0&&y===y0)&&++guard<2000000);
     out.push({pts:pts,n:cnt});}
   return out;}
-function vecUnderlay(items,W,H,pmm){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.lineCap='round';x.lineJoin='round';
+function vecUnderlay(items,W,H,pmm,texts,skip){var c=document.createElement('canvas');c.width=W;c.height=H;var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,W,H);x.lineCap='round';x.lineJoin='round';
+  /* allt som inte har blivit ett eget objekt ritas som i originalet, i sin egen färg */
   items.forEach(function(it){if(it.lab||it.sym||it.lead||it.sec||it.cab)return;var mx=Math.max(it.b[2]-it.b[0],it.b[3]-it.b[1])/pmm;
-    if(it.f&&VC.neu(it.f)&&!(VC.wht(it.f)&&mx<70)){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});x.closePath();});x.fillStyle=VC.hex(it.f);x.fill();}
-    if(mx<20&&((it.s&&VC.red(it.s))||(it.f&&VC.red(it.f)))){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});});if(it.f&&VC.red(it.f)){x.fillStyle='#ff0000';x.fill();}if(it.s){x.strokeStyle='#ff0000';x.lineWidth=Math.max(0.9,it.lw||1);x.stroke();}}
-    if(it.s&&VC.neu(it.s)&&it.s[0]<235){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});});x.strokeStyle=VC.hex(it.s);x.lineWidth=Math.max(0.9,it.lw||1);x.stroke();}});
+    if(it.f&&!(VC.wht(it.f)&&mx<70)){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});x.closePath();});x.fillStyle=VC.red(it.f)?'#ff0000':VC.hex(it.f);x.fill();}
+    if(it.s&&!(VC.neu(it.s)&&it.s[0]>=235)){x.beginPath();it.p.forEach(function(q){q.forEach(function(p,i){x[i?'lineTo':'moveTo'](p[0],p[1]);});});x.strokeStyle=VC.red(it.s)?'#ff0000':VC.hex(it.s);x.lineWidth=Math.max(0.9,it.lw||1);x.stroke();}});
+  /* text som ligger som riktig text i PDF:en */
+  (texts||[]).forEach(function(t){if(!t.s||!(t.h>1))return;if((skip||[]).some(function(b){return t.x>=b[0]&&t.x<=b[2]&&t.y>=b[1]&&t.y<=b[3];}))return;x.save();x.translate(t.x0,t.y0);x.rotate(t.a||0);x.font=Math.max(4,t.h)+'px Arial, Helvetica, sans-serif';x.fillStyle='#111';x.textBaseline='alphabetic';var mw=x.measureText(t.s).width;if(t.w>1&&mw>1)x.scale(Math.max(0.6,Math.min(1.5,t.w/mw)),1);x.fillText(t.s,0,0);x.restore();});
   return c;}
 /* sektionsförteckningen på försättsbladet: färgruta, nummer och omfattning */
 function vecLegend(items,pmm){var sw=[],dark=items.filter(function(it){return it.s&&VC.neu(it.s)&&it.s[0]<110&&!it.f;});
@@ -148,7 +150,7 @@ function vecLegend(items,pmm){var sw=[],dark=items.filter(function(it){return it
   if(sw.length<1)return {};var xs=sw.map(function(q){return q.b[0];}).sort(function(a,b){return a-b;}),xm=xs[Math.floor(xs.length/2)];sw=sw.filter(function(q){return Math.abs(q.b[0]-xm)<3*pmm;}).sort(function(a,b){return a.b[1]-b.b[1];});
   var out={};sw.forEach(function(q,i){var y0=q.b[1]-0.5*pmm,y1=q.b[3]+0.5*pmm,segs=[];dark.forEach(function(it){if(it.b[1]>=y0&&it.b[3]<=y1&&it.b[0]>q.b[2]&&it.b[0]<q.b[2]+190*pmm)it.p.forEach(function(s){for(var k=1;k<s.length;k++)segs.push([s[k-1][0],s[k-1][1],s[k][0],s[k][1]]);});});
     var cols=readSegs(segs,false).split('\t').map(function(s){return s.trim();}).filter(function(s){return s;}),nr=parseInt(cols[0],10);out[VC.hex(q.c)]={nr:nr>0&&nr<200?nr:i+1,name:(cols[1]||'').replace(/\?/g,'').slice(0,60)};});return out;}
-function vecTexts(pg,vp){return pg.getTextContent().then(function(tc){return tc.items.map(function(it){var t=window.pdfjsLib.Util.transform(vp.transform,it.transform),l=Math.hypot(t[0],t[1])||1,w=(it.width||0)*vp.scale;return {s:String(it.str||'').trim(),x:t[4]+t[0]/l*w/2+t[2]*0.35,y:t[5]+t[1]/l*w/2+t[3]*0.35,x0:t[4],y0:t[5],h:Math.hypot(t[2],t[3]),w:w};}).filter(function(q){return q.s;});},function(){return [];});}
+function vecTexts(pg,vp){return pg.getTextContent().then(function(tc){return tc.items.map(function(it){var t=window.pdfjsLib.Util.transform(vp.transform,it.transform),l=Math.hypot(t[0],t[1])||1,w=(it.width||0)*vp.scale;return {s:String(it.str||'').trim(),x:t[4]+t[0]/l*w/2+t[2]*0.35,y:t[5]+t[1]/l*w/2+t[3]*0.35,x0:t[4],y0:t[5],h:Math.hypot(t[2],t[3]),w:w,a:Math.atan2(t[1],t[0])};}).filter(function(q){return q.s;});},function(){return [];});}
 function vecScale(texts){var L=[];texts.forEach(function(q){var m=q.s.match(/^(\d{1,4})\s*M$/i);if(m)L.push({v:+m[1],x:q.x,y:q.y});});if(L.length<2)return 0;L.sort(function(a,b){return a.v-b.v;});var a=L[0],b=L[L.length-1],d=Math.hypot(b.x-a.x,b.y-a.y);return b.v>a.v&&d>20?(b.v-a.v)/d:0;}
 /* bygger ett blad av en PDF-sida. Ger false om sidan inte är vektorritad eller inte är en brandlarmsplan */
 function vecPlan(items,W,H,pmm,mpp,legend,crop,texts,CM){var neutral=items.filter(function(it){return it.s&&VC.neu(it.s);}).length;if(neutral<60)return false;texts=texts||[];CM=CM||{};legend=legend||{};
@@ -184,7 +186,8 @@ function vecPlan(items,W,H,pmm,mpp,legend,crop,texts,CM){var neutral=items.filte
   var mkP=[];C0.forEach(function(q){q.mks.forEach(function(m){mkP.push([m.x,m.y,m.r+2*pmm]);});});for(var chg=true;chg;){chg=false;cables.forEach(function(c){if(c.dead)return;var e=[c.px[0],c.px[c.px.length-1]];if(e.some(function(p){return mkP.some(function(m){return Math.hypot(p[0]-m[0],p[1]-m[1])<m[2];});})){c.dead=1;chg=true;e.forEach(function(p){mkP.push([p[0],p[1],5*pmm]);});}});}
   cables=cables.filter(function(c){return !c.dead;});
   cables=cables.map(function(c){var L=0;for(var k=1;k<c.px.length;k++)L+=Math.hypot(c.px[k][0]-c.px[k-1][0],c.px[k][1]-c.px[k-1][1]);if(L<12*pmm)return null;var e0=c.px[0],e1=c.px[c.px.length-1],atM=false;C0.forEach(function(q){q.mks.forEach(function(m){if(Math.hypot(e0[0]-m.x,e0[1]-m.y)<m.r+2*pmm||Math.hypot(e1[0]-m.x,e1[1]-m.y)<m.r+2*pmm)atM=true;});});if(atM)return null;var pts=simplify(c.px.map(function(p){return [p[0]*mpp,p[1]*mpp];}),0.15);var o={id:uid('c'),loop:1,pts:pts};if(c.kind)o.kind=c.kind;return (c.n>=4||pts.length>=3)?o:null;}).filter(function(c){return c&&c.pts.length>1;});
-  var cv=vecUnderlay(items,W,H,pmm),off=[0,0];
+  var skipT=[];R.boxes.forEach(function(bx){if(bx.used)skipT.push(bx.b);});C0.forEach(function(c){c.mks.forEach(function(m){skipT.push([m.x-m.r,m.y-m.r,m.x+m.r,m.y+m.r]);});});
+  var cv=vecUnderlay(items,W,H,pmm,texts,skipT),off=[0,0];
   if(crop&&areas.length){var b=[1e9,1e9,-1e9,-1e9];areas.forEach(function(a){a.pts.forEach(function(p){b[0]=Math.min(b[0],p[0]);b[1]=Math.min(b[1],p[1]);b[2]=Math.max(b[2],p[0]);b[3]=Math.max(b[3],p[1]);});});
     /* väx rutan så att hela byggnaden kommer med, även delar utan sektionsfärg, adressrutor och sektionsnummer utanför */
     try{(function(){var g=2*pmm,GW=Math.ceil(W/g)+1,GH=Math.ceil(H/g)+1,occ=new Uint8Array(GW*GH),big=0.5*Math.max(W,H);function mark(x,y,v){var cx=Math.floor(x/g),cy=Math.floor(y/g);if(cx>=0&&cy>=0&&cx<GW&&cy<GH&&occ[cy*GW+cx]<v)occ[cy*GW+cx]=v;}

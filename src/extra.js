@@ -90,7 +90,7 @@ function scanRun(){var u=P.underlay,c=ulCanvas(),x=c.getContext('2d',{willReadFr
   var ord=B.map(function(_,k){return k;}).sort(function(a,b){return B[a].b[0]-B[b].b[0];});
   for(i=0;i<ord.length;i++){var A=B[ord[i]].b;for(j=i+1;j<ord.length;j++){var C=B[ord[j]].b;if(C[0]>A[2]+gap)break;if(C[1]<=A[3]+gap&&C[3]>=A[1]-gap)par[fnd(ord[i])]=fnd(ord[j]);}}
   var G={};B.forEach(function(q,k){var r=fnd(k),g=G[r]||(G[r]={b:[W,H,0,0],n:0});g.b[0]=Math.min(g.b[0],q.b[0]);g.b[1]=Math.min(g.b[1],q.b[1]);g.b[2]=Math.max(g.b[2],q.b[2]);g.b[3]=Math.max(g.b[3],q.b[3]);g.n+=q.n;});
-  var OKT={rd:1,srd:1,sld:1,vd:1,kvd:1,knapp:1,larmdon:1,kombi:1,pil:1},T=vecTpl().filter(function(t){return OKT[t.k];}),N=24;
+  var OKT={rd:1,srd:1,sld:1,vd:1,kvd:1,knapp:1,larmdon:1,kombi:1,pil:1},T=vecTpl().concat(typeof LT!=='undefined'?LT.filter(function(t){return !t.std;}):[]).filter(function(t){return OKT[t.k];}),N=24;
   function dil(a){var o=new Uint8Array(N*N);for(var y=0;y<N;y++)for(var xx=0;xx<N;xx++)if(a[y*N+xx])for(var dy=-1;dy<=1;dy++)for(var dx=-1;dx<=1;dx++){var X=xx+dx,Y=y+dy;if(X>=0&&Y>=0&&X<N&&Y<N)o[Y*N+X]=1;}return o;}
   T.forEach(function(t){if(!t.md){t.md=dil(t.m);t.c=0;for(var z=0;z<N*N;z++)t.c+=t.m[z];}});
   function soft(a,t){var ad=dil(a),ca=0,ia=0,ib=0;for(var z=0;z<N*N;z++){if(a[z]){ca++;if(t.md[z])ia++;}if(t.m[z]&&ad[z])ib++;}return ca&&t.c?Math.sqrt(ia/ca*ib/t.c):0;}
